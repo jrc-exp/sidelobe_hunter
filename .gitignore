@@ -1,0 +1,36 @@
+# Build artifacts & compiled binaries
+*.exe
+*.pdb
+*.obj
+*.ptx
+target/
+__pycache__/
+*.pyc
+.venv/
+
+# Local runtime logs, live dashboard/colab telemetry, & private lab notebooks
+logs/
+results/
+seeds/
+EXPERIMENT_LOG.md
+scripts/dashboard_server.py
+scripts/watch_log.py
+scripts/hunt_*.py
+scripts/overnight_trophy_sweep.py
+scripts/cheapest_first_sweep.py
+scripts/climb_ladder.py
+scripts/colab/
+scripts/gen_*.py
+scripts/loading_law.py
+scripts/analyze_*.py
+scripts/check_*.py
+scripts/check_*.cpp
+scripts/long_psl_*.py
+scripts/probe_*.py
+scripts/psl_*.py
+scripts/replay_*.py
+scripts/run_long_psl.py
+scripts/summarize_long_psl.py
+
+# Superseded experimental prototypes kept locally outside the public release
+src/

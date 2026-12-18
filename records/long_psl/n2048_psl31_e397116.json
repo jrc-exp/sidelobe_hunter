@@ -1,0 +1,98 @@
+{
+  "n": 2048,
+  "psl": 31,
+  "energy": 397116,
+  "merit_factor": 5.2809556905,
+  "normalized_db": -36.399365,
+  "peak_lags": [
+    [
+      227,
+      31
+    ],
+    [
+      283,
+      -31
+    ],
+    [
+      335,
+      -31
+    ],
+    [
+      471,
+      -31
+    ],
+    [
+      535,
+      -31
+    ],
+    [
+      565,
+      31
+    ],
+    [
+      611,
+      31
+    ],
+    [
+      1129,
+      31
+    ],
+    [
+      1245,
+      -31
+    ],
+    [
+      1247,
+      -31
+    ],
+    [
+      1469,
+      31
+    ],
+    [
+      1513,
+      31
+    ],
+    [
+      1771,
+      -31
+    ],
+    [
+      1811,
+      -31
+    ]
+  ],
+  "origin": "Legendre search",
+  "encoding": "MSB first, 1 maps to +1. Zero-based indices. Omit lag zero.",
+  "construction": {
+    "prime": 2027,
+    "start": 505,
+    "zero": -1,
+    "flip_sites": [
+      32,
+      117,
+      351,
+      456,
+      488,
+      631,
+      639,
+      1359,
+      1479,
+      1890,
+      1893,
+      1964,
+      2006,
+      2023,
+      2046
+    ]
+  },
+  "search": {
+    "start": "p2027_508_-1",
+    "mode": "10_103_5_1",
+    "seed": "4020069",
+    "step": "98",
+    "tests": "2745576",
+    "target": "31"
+  },
+  "hex": "ae8bc6cb0afda160e53518ee06d885d1fbf8873af9fbf4bf88ac7a1191beecefe577e54194a3db000fce95b47269671bd55e7148f3ee9881b8429b42f8559a99a995382f49af389fb9a20c3b5c615408c65a6c5495a303ffc90eb59f5604560232209d9de872bb80b4081828c7b8081d1fb927e239d4d63e5e902b8b270ba28bcc684a096c6dfeb64fb9702e1a77f755aa8d039eecb0eee0d14bb463c256122ce6cc8160dc651782f20881be1d377492bdadf316b86d5b08960ce6b6913c961bb494c678b7792a4f14b9825215b6889a3c13f37d85f0bace27cbf664c65dbcade1ce916ba7c447964431fa7576a8808d3c5f8b106c9c024e4b7d6d4e6075d17a"
+}

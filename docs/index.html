@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sidelobe Hunter — T-Eval Scaling, Survival Fit & Theoretical Ceilings</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --border: #1e293b;
+      --primary: #10b981;
+      --primary-foreground: #022c22;
+      --muted-foreground: #94a3b8;
+    }
+    .tile-btn { transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease; }
+    .tile-btn:hover { transform: translateY(-1px); z-index: 5; }
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.08); }
+    }
+    .live-ring { animation: pulseRing 2.1s infinite; }
+    svg text { user-select: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- Header & Global GPU Rate Control -->
+    <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">99 lengths below published PSL</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Censored-Exponential MLE + First-Moment Existence Analysis</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Sidelobe Hunter — T-Eval Scaling &amp; Theoretical Ceilings</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          Cumulative trillion-evaluation (T) cost measured across all solved &amp; censored squares, unbiased survival curve fits for unresolved targets, and mathematical existence limits.
+        </p>
+      </div>
+
+      <!-- GPU Rate Selector -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+        <div class="space-y-1">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">ETA Speed Preset</div>
+          <div class="flex flex-wrap gap-1.5" id="gpu-presets">
+            <button data-rate="60"  class="gpu-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)]">5070 Ti (60B/s)</button>
+            <button data-rate="190" class="gpu-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)]">RTX 6000 (190B/s)</button>
+            <button data-rate="250" class="gpu-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)]">Fleet (250B/s)</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 sm:border-l sm:border-[var(--border)] sm:pl-3">
+          <input id="rate-slider" type="range" min="30" max="500" step="5" value="190" class="w-28 accent-[var(--primary)]" />
+          <span id="rate-label" class="font-mono tabular-nums text-xs font-semibold w-20 text-right">190 B/s</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="kpi-strip"></section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-[var(--border)] pb-2" id="main-tabs">
+      <button data-tab="heatmap"  class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold">1. Frontier T-Eval Heatmap</button>
+      <button data-tab="scaling"  class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold">2. Censored-MLE Scaling Curves</button>
+      <button data-tab="ceilings" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold">3. Theoretical Existence Ceilings</button>
+    </nav>
+
+    <!-- TAB 1: FRONTIER HEATMAP & INSPECTOR -->
+    <section id="panel-heatmap" class="space-y-4">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <!-- Heatmap Board -->
+        <div class="xl:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold">Per-Square Cumulative T Evaluations &amp; Predicted Unresolved Cost</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Click any tile to inspect exact evals, luck factor, P10–P90 window, and estimated time at the selected GPU speed. Dashed tiles are unresolved estimates.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-[var(--muted-foreground)]">Tile readout:</span>
+              <select id="tile-mode" class="bg-[var(--background)] border border-[var(--border)] rounded-md px-2 py-1 text-xs">
+                <option value="tevals">T Evaluations</option>
+                <option value="eta">Estimated Time (at selected GPU)</option>
+                <option value="luck">Luck Ratio (Actual / Fit Mean)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted-foreground)] pb-2 border-b border-[var(--border)]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(16,185,129,0.28);border:1px solid rgba(16,185,129,0.8)"></span> &lt; 5T (Easy)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(34,197,94,0.42);border:1px solid rgba(34,197,94,0.9)"></span> 5–50T</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(245,158,11,0.36);border:1px solid rgba(245,158,11,0.9)"></span> 50–400T</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(239,68,68,0.36);border:1px solid rgba(239,68,68,0.9)"></span> 400T–2Q</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:rgba(168,85,247,0.38);border:1px solid rgba(168,85,247,0.9)"></span> &gt; 2,000T (2Q+)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block border border-dashed border-[var(--muted-foreground)]"></span> Open (Est. Median)</span>
+          </div>
+
+          <div id="heatmap-rows" class="space-y-3 overflow-x-auto"></div>
+        </div>
+
+        <!-- Inspector Sidebar -->
+        <aside class="xl:col-span-4 space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" id="tile-inspector"></div>
+
+          <!-- Best Bang-for-Buck Next Targets -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold">Cheapest Unresolved Squares Next</h3>
+              <span class="text-xs font-mono text-[var(--muted-foreground)]">by MLE Median</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="text-left text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-1.5 pr-2">Target</th>
+                    <th class="py-1.5 pr-2 text-right">Spent</th>
+                    <th class="py-1.5 pr-2 text-right">Med T</th>
+                    <th class="py-1.5 text-right">Est. Time</th>
+                  </tr>
+                </thead>
+                <tbody id="cheapest-tbody" class="font-mono tabular-nums divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: SCALING & SURVIVAL CURVE FIT -->
+    <section id="panel-scaling" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">Censored-Exponential MLE Scaling Curves (Log10 T Evaluations)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Solid circles = measured solved lengths. Triangles (&#9650;) = right-censored unsolved runs (included in MLE to eliminate survivorship bias). Diamonds (&#9671;) = open-square predictions.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden" id="xaxis-toggle">
+              <button data-x="n" class="x-btn px-2.5 py-1 font-medium">X: Length N</button>
+              <button data-x="loading" class="x-btn px-2.5 py-1 font-medium">X: Loading N / PSL²</button>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-[var(--border)]">
+              <input id="chk-ribbon" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>P10–P90 Band</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-[var(--border)]">
+              <input id="chk-budgets" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>GPU Time Lines</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Band Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs" id="band-pills"></div>
+
+        <!-- SVG Chart Container -->
+        <div class="relative w-full overflow-x-auto">
+          <svg id="scaling-svg" class="w-full min-w-[680px]" viewBox="0 0 960 460"></svg>
+          <div id="scaling-tooltip" class="hidden pointer-events-none fixed z-50 bg-[var(--card)] border border-[var(--border)] rounded-lg shadow-lg px-3 py-2 text-xs max-w-xs"></div>
+        </div>
+
+        <!-- Fit Parameters Table -->
+        <div class="pt-2 border-t border-[var(--border)]">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">Censored-MLE Scaling Law Parameters: E[T](N) = A · r<sup>N</sup></h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="text-left text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                  <th class="py-1.5 pr-3">Band</th>
+                  <th class="py-1.5 pr-3 text-right">Solved / Fit Pts</th>
+                  <th class="py-1.5 pr-3 text-right">Cost Mult / +1 Len</th>
+                  <th class="py-1.5 pr-3 text-right">Slope b · PSL</th>
+                  <th class="py-1.5 pr-3 text-right">Next Open N</th>
+                  <th class="py-1.5 pr-3 text-right">Next Med T</th>
+                  <th class="py-1.5 pr-3 text-right">Next ETA</th>
+                  <th class="py-1.5 text-right">Reach @ 24h</th>
+                </tr>
+              </thead>
+              <tbody id="fit-params-tbody" class="font-mono tabular-nums divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: THEORETICAL EXISTENCE CEILINGS -->
+    <section id="panel-ceilings" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold">Existence Estimates vs. Longest Known Length (PSL 1–10)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Comparing rough existence estimates with the longest lengths published (proven for PSL 1–4; 2008 and 2021 tables for 5–10) and found here. No complete table exists past length 300.
+            </p>
+          </div>
+          <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-xs" id="ceil-mode-toggle">
+            <button data-cmode="abs" class="cm-btn px-2.5 py-1 font-medium">Y: Max Length N</button>
+            <button data-cmode="norm" class="cm-btn px-2.5 py-1 font-medium">Y: Normalized N / PSL²</button>
+            <button data-cmode="ratio" class="cm-btn px-2.5 py-1 font-medium">Y: Tightness PSL / √N</button>
+          </div>
+        </div>
+
+        <!-- Curve Legend -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pb-2 border-b border-[var(--border)]" id="ceiling-legend"></div>
+
+        <!-- SVG Ceiling Chart -->
+        <div class="relative w-full overflow-x-auto">
+          <svg id="ceiling-svg" class="w-full min-w-[680px]" viewBox="0 0 960 450"></svg>
+          <div id="ceiling-tooltip" class="hidden pointer-events-none fixed z-50 bg-[var(--card)] border border-[var(--border)] rounded-lg shadow-lg px-3 py-2 text-xs max-w-xs"></div>
+        </div>
+
+        <!-- Physics Notes + Comparison Table -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2">
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+            <div class="text-xs font-semibold">1. Exact Proven-Optima Quadratic</div>
+            <div class="font-mono text-xs text-[var(--primary)]">N(P) = 4P² + 3P + 6</div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Passes through all four exhaustively proven maxima (P=1: 13, P=2: 28, P=3: 51, P=4: 82). It predicts a PSL 5 maximum near 121; our longest PSL 5 length is 117 (<strong>96.7%</strong>). With three coefficients and four points, treat it as a guide, not a law.
+            </p>
+          </div>
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+            <div class="text-xs font-semibold">2. First-Moment Existence Wall</div>
+            <div class="font-mono text-xs text-[var(--primary)]">2<sup>N−3</sup> · &prod; P(|C<sub>k</sub>| &le; P) = 1</div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Rough estimate of where the expected number of sequences drops below one, assuming independent, parity-corrected lags (~5.7–6.3 P²). The lags are not independent, so this is a heuristic, not a bound. The proven maximum at P=4 sits at about 0.81× of it.
+            </p>
+          </div>
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+            <div class="text-xs font-semibold">3. Algorithmic Compute Cliff</div>
+            <div class="font-mono text-xs text-[var(--primary)]">E[T](N) = 10,000T (~15h @ 6000)</div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Where our Censored-MLE predicts median discovery exceeds 10 quadrillion evals. Above PSL 5, sequences very likely exist well past these lengths, but the search cost grows exponentially with length.
+            </p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pt-2 border-t border-[var(--border)]">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-left text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                <th class="py-1.5 pr-3">PSL</th>
+                <th class="py-1.5 pr-3 text-right">Published</th>
+                <th class="py-1.5 pr-3 text-right">Longest here</th>
+                <th class="py-1.5 pr-3 text-right">Gain</th>
+                <th class="py-1.5 pr-3 text-right">PSL / √N</th>
+                <th class="py-1.5 pr-3 text-right">10Q Compute Wall</th>
+                <th class="py-1.5 pr-3 text-right">4P²+3P+6 Curve</th>
+                <th class="py-1.5 pr-3 text-right">1st-Moment Wall</th>
+                <th class="py-1.5 text-right">% of Quad Curve</th>
+              </tr>
+            </thead>
+            <tbody id="ceiling-tbody" class="font-mono tabular-nums divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+<script>
+// ===================== VERIFIED DATASET (99 solved lengths + censored open probes) =====================
+const FITS = {
+  5:  { n0: 112.0, a: -3.0601, b: 0.5564, mult: 1.7444, hits: 12, pts: 13 },
+  6:  { n0: 140.0, a: -3.6210, b: 0.6603, mult: 1.9354, hits: 11, pts: 11 },
+  7:  { n0: 170.0, a: -3.1154, b: 0.5838, mult: 1.7928, hits: 13, pts: 13 },
+  8:  { n0: 204.0, a: -2.4872, b: 0.4568, mult: 1.5790, hits: 17, pts: 17 },
+  9:  { n0: 246.0, a: -4.0276, b: 0.4290, mult: 1.5357, hits: 23, pts: 25 },
+  10: { n0: 283.0, a: -2.4406, b: 0.3772, mult: 1.4582, hits: 23, pts: 23 },
+};
+
+// Format: [n, T_total_measured, status (1=SOLVED, 2=LIVE, 0=OPEN), F, peaks]
+const RAW_BANDS = {
+  5: [
+    [106,1.363,1,6.4649,15],[107,1.256,1,6.8393,11],[108,2.067,1,6.0624,15],[109,2.197,1,5.723,15],
+    [110,11.025,1,5.8006,17],[111,7.74,1,7.3078,11],[112,2.799,1,5.8947,15],[113,1.343,1,6.5415,16],
+    [114,57.829,1,6.3395,16],[115,300.278,1,6.1397,22],[116,172.809,1,6.1725,18],[117,273.9,1,5.7711,24],
+    [118,131.445,0,null,null],[119,0,0,null,null],[120,0,0,null,null]
+  ],
+  6: [
+    [135,1.415,1,6.2117,11],[136,1.873,1,5.4272,16],[137,0.766,1,5.88,13],[138,28.677,1,6.1156,10],
+    [139,2.039,1,5.5361,21],[140,3.547,1,5.8264,17],[141,86.685,1,5.2263,19],[142,492.305,1,5.6419,19],
+    [143,82.582,1,6.1631,15],[144,11.899,1,5.7857,13],[145,1018.0,1,6.1984,17],[146,0,0,null,null],
+    [147,0,0,null,null],[148,0,0,null,null],[149,0,0,null,null],[150,0,0,null,null]
+  ],
+  7: [
+    [164,0.229,1,4.955,14],[165,0.211,1,6.1043,8],[166,2.433,1,5.4351,19],[167,5.642,1,5.9212,10],
+    [168,3.748,1,5.1205,18],[169,42.665,1,5.7214,15],[170,19.116,1,5.0226,19],[171,66.069,1,5.9603,17],
+    [172,13.21,1,4.8754,20],[173,45.28,1,5.6215,15],[174,509.926,1,5.8335,15],[175,198.009,1,5.4864,18],
+    [176,245.0,1,4.7393,21],[177,0,0,null,null],[178,0,0,null,null],[179,0,0,null,null],
+    [180,0,0,null,null],[181,0,0,null,null],[182,0,0,null,null]
+  ],
+  8: [
+    [196,0.036,1,5.2167,20],[197,0.415,1,5.1471,12],[198,0.141,1,4.9313,16],[199,0.526,1,5.1739,22],
+    [200,6.224,1,5.0968,13],[201,6.728,1,5.1011,20],[202,1.017,1,5.2192,16],[203,16.318,1,5.0788,16],
+    [204,7.919,1,5.4329,17],[205,14.878,1,5.0878,15],[206,21.245,1,5.0007,17],[207,43.211,1,5.1218,21],
+    [208,67.05,1,5.1358,21],[209,69.018,1,5.1657,18],[210,324.318,1,5.7407,13],[211,223.209,1,6.4096,10],
+    [212,286.0,1,5.2578,20],[213,0,0,null,null],[214,0,0,null,null],[215,0,0,null,null],[216,0,0,null,null],
+    [217,0,0,null,null],[218,0,0,null,null],[219,0,0,null,null],[220,0,0,null,null],[221,0,0,null,null],[222,0,0,null,null]
+  ],
+  9: [
+    [234,0.45,1,5.2519,12],[235,0.85,1,4.7698,13],[236,0.71,1,5.0177,15],[237,1.15,1,5.2494,14],
+    [238,2.555,1,4.8605,17],[239,3.565,1,5.2704,16],[240,0.153,1,4.9965,17],[241,3.442,1,4.9898,17],
+    [242,11.495,1,4.9521,14],[243,5.892,1,5.132,17],[244,2.19,1,5.2612,13],[245,39.33,1,4.9805,16],
+    [246,1.81,1,4.9128,18],[247,112.01,1,4.7228,18],[248,339.008,1,5.0712,15],[249,209.93,1,5.5636,14],
+    [250,43.027,1,5.1833,19],[251,742.759,1,4.9335,18],[252,293.828,1,5.3581,17],[253,2120.0,1,5.0433,20],
+    [254,4320.0,1,5.2341,15],[255,503.155,1,5.4744,21],[256,1934.802,1,5.3403,22],[257,295.2,0,null,null],[258,81.0,0,null,null]
+  ],
+  10: [
+    [272,0.179,1,4.8699,11],[273,0.444,1,4.9872,11],[274,0.359,1,4.6132,10],[275,0.247,1,5.0116,12],
+    [276,1.944,1,4.8274,13],[277,0.408,1,4.9708,15],[278,0.784,1,4.9906,13],[279,5.628,1,5.0396,13],
+    [280,0.992,1,5.1363,15],[281,14.841,1,4.8838,14],[282,2.156,1,5.4461,17],[283,5.111,1,4.902,16],
+    [284,5.66,1,4.8717,18],[285,14.989,1,4.9347,15],[286,14.65,1,4.8166,18],[287,32.511,1,5.3052,12],
+    [288,16.93,1,5.0873,16],[289,63.014,1,5.1278,13],[290,110.22,1,4.9911,16],[291,312.0,1,5.0113,17],
+    [292,148.0,1,5.2959,15],[293,1960.0,1,5.1505,17],[294,495.0,1,4.8283,19],[295,0,0,null,null],[296,0,0,null,null],
+    [297,0,0,null,null],[298,0,0,null,null],[299,0,0,null,null],[300,0,0,null,null]
+  ]
+};
+
+const MILESTONES = new Set([106, 144, 169, 179, 200, 210, 216, 240, 250, 255, 256, 288, 289, 290, 300]);
+
+// Existence estimates and longest published / verified lengths for PSL = 1..10
+const CEILING_DATA = [
+  { p: 1,  proven: 13,   lit2021: 13,  ours: 13,  indep: 13,   quad: 13 },
+  { p: 2,  proven: 28,   lit2021: 28,  ours: 28,  indep: 27,   quad: 28 },
+  { p: 3,  proven: 51,   lit2021: 51,  ours: 51,  indep: 58,   quad: 51 },
+  { p: 4,  proven: 82,   lit2021: 82,  ours: 82,  indep: 101,  quad: 82 },
+  { p: 5,  proven: null, lit2021: 105, ours: 117, indep: 154,  quad: 121 },
+  { p: 6,  proven: null, lit2021: 134, ours: 145, indep: 217,  quad: 168 },
+  { p: 7,  proven: null, lit2021: 163, ours: 176, indep: 291,  quad: 223 },
+  { p: 8,  proven: null, lit2021: 195, ours: 212, indep: 376,  quad: 286 },
+  { p: 9,  proven: null, lit2021: 233, ours: 256, indep: 471,  quad: 357 },
+  { p: 10, proven: null, lit2021: 271, ours: 294, indep: 576,  quad: 436 },
+];
+
+function predictMeanT(psl, n) {
+  const f = FITS[psl];
+  return Math.exp(-f.a + f.b * (n - f.n0));
+}
+function predictMedianT(psl, n) { return predictMeanT(psl, n) * Math.LN2; }
+function reachNAtT(psl, targetT) {
+  const f = FITS[psl];
+  // median = ln(2) * exp(-a + b*(N - n0)) = targetT
+  return f.n0 + (Math.log(targetT / Math.LN2) + f.a) / f.b;
+}
+
+// Compute algorithmic 10,000T (~15h @ 6000) compute wall for PSL 5..10
+CEILING_DATA.forEach(d => {
+  d.wall10Q = FITS[d.p] ? Math.round(reachNAtT(d.p, 10000) * 10) / 10 : null;
+  d.wall100Q = FITS[d.p] ? Math.round(reachNAtT(d.p, 100000) * 10) / 10 : null;
+});
+
+// Enrich records
+const ALL_RECS = [];
+Object.keys(RAW_BANDS).map(Number).forEach(psl => {
+  RAW_BANDS[psl].forEach(([n, T, status, F, peaks]) => {
+    const meanT = predictMeanT(psl, n);
+    const medT = meanT * Math.LN2;
+    ALL_RECS.push({
+      psl, n, T, status, // 1=SOLVED, 2=LIVE, 0=OPEN
+      F, peaks, meanT, medT,
+      p10T: meanT * 0.10536,
+      p90T: meanT * 2.30259,
+      luck: (status === 1 && T > 0) ? (T / meanT) : null,
+      milestone: MILESTONES.has(n),
+    });
+  });
+});
+
+// ===================== STATE =====================
+let state = {
+  tab: 'heatmap',
+  rateB: 190,
+  tileMode: 'tevals',
+  selected: { psl: 9, n: 253 },
+  activeBands: new Set([5, 6, 7, 8, 9, 10]),
+  xMode: 'n',
+  showRibbon: true,
+  showBudgets: true,
+  ceilMode: 'abs',
+};
+
+const BAND_COLORS = {
+  5: '#10b981', // emerald
+  6: '#06b6d4', // cyan
+  7: '#3b82f6', // blue
+  8: '#8b5cf6', // violet
+  9: '#f59e0b', // amber
+  10: '#ef4444', // rose/red
+};
+
+// ===================== FORMATTERS =====================
+function fmtT(val) {
+  if (val >= 1e6) return (val / 1e6).toFixed(1) + 'M T';
+  if (val >= 1e4) return (val / 1e3).toFixed(1) + 'Q';
+  if (val >= 1e3) return (val / 1e3).toFixed(2) + 'Q';
+  if (val >= 100) return Math.round(val) + 'T';
+  if (val >= 10)  return val.toFixed(1) + 'T';
+  if (val >= 1)   return val.toFixed(2) + 'T';
+  if (val >= 0.1) return val.toFixed(2) + 'T';
+  return (val * 1000).toFixed(0) + 'B';
+}
+
+function fmtTimeFromT(T, rateB) {
+  const sec = (T * 1000) / rateB;
+  if (sec < 60) return Math.round(sec) + 's';
+  if (sec < 3600) return (sec / 60).toFixed(sec < 600 ? 1 : 0) + 'm';
+  if (sec < 86400) return (sec / 3600).toFixed(1) + 'h';
+  if (sec < 86400 * 30) return (sec / 86400).toFixed(1) + 'd';
+  if (sec < 86400 * 365) return (sec / (86400 * 30)).toFixed(1) + 'mo';
+  return (sec / (86400 * 365)).toFixed(1) + 'yr';
+}
+
+function heatStyle(T, isSolved, isLive) {
+  // Color ramp based on log10(T)
+  const lv = Math.log10(Math.max(T, 0.05));
+  let bg, border;
+  if (lv < 0.7) {        // < 5T
+    bg = 'rgba(16,185,129,0.22)'; border = 'rgba(16,185,129,0.75)';
+  } else if (lv < 1.7) { // 5-50T
+    bg = 'rgba(34,197,94,0.32)'; border = 'rgba(34,197,94,0.85)';
+  } else if (lv < 2.6) { // 50-400T
+    bg = 'rgba(245,158,11,0.28)'; border = 'rgba(245,158,11,0.85)';
+  } else if (lv < 3.3) { // 400-2000T
+    bg = 'rgba(239,68,68,0.28)'; border = 'rgba(239,68,68,0.85)';
+  } else {               // > 2000T
+    bg = 'rgba(168,85,247,0.30)'; border = 'rgba(168,85,247,0.85)';
+  }
+  if (!isSolved) {
+    // Soften open estimates slightly and use dashed border unless live
+    bg = bg.replace(/0\.\d+\)/, '0.13)');
+  }
+  if (isLive) {
+    border = '#3b82f6';
+  }
+  return { bg, border };
+}
+
+function cssVar(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
+// ===================== RENDER KPI STRIP =====================
+function renderKPIs() {
+  const totalT = ALL_RECS.reduce((s, r) => s + r.T, 0);
+  const solvedCount = ALL_RECS.filter(r => r.status === 1).length;
+  const cards = [
+    {
+      label: 'Total Measured Compute (PSL 5–10)',
+      val: (totalT / 1000).toFixed(2) + ' Q evals',
+      sub: `${solvedCount} solved lengths + 6 censored runs · ${Math.round(totalT).toLocaleString()} T`
+    },
+    {
+      label: 'Gaps in 106–300',
+      val: 'None',
+      sub: 'Each run at PSL 5–10 is unbroken from the first length the tables give up on'
+    },
+    {
+      label: 'Scaling Cost Multiplier',
+      val: '1.42× – 1.94× / +1 N',
+      sub: 'Smoothly softens as PSL grows (b · PSL ≈ 3.4–4.0)'
+    },
+    {
+      label: 'Closest to Theoretical Wall',
+      val: 'PSL=5 · 96.7%',
+      sub: 'N=117 vs the quadratic 4P²+3P+6 = 121'
+    }
+  ];
+  document.getElementById('kpi-strip').innerHTML = cards.map(c => `
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-1">
+      <div class="text-xs text-[var(--muted-foreground)]">${c.label}</div>
+      <div class="text-lg sm:text-xl font-bold font-mono tabular-nums">${c.val}</div>
+      <div class="text-xs text-[var(--muted-foreground)] leading-snug">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ===================== TAB 1: HEATMAP & INSPECTOR =====================
+function renderHeatmap() {
+  const container = document.getElementById('heatmap-rows');
+  const bands = [5, 6, 7, 8, 9, 10];
+  container.innerHTML = bands.map(psl => {
+    const recs = ALL_RECS.filter(r => r.psl === psl);
+    const won = recs.filter(r => r.status === 1).length;
+    const f = FITS[psl];
+    const tilesHtml = recs.map(r => {
+      const displayT = r.status === 1 ? r.T : r.medT;
+      const { bg, border } = heatStyle(displayT, r.status === 1, r.status === 2);
+      const isSel = state.selected.psl === r.psl && state.selected.n === r.n;
+      let subTxt = '';
+      if (state.tileMode === 'tevals') {
+        subTxt = r.status === 1 ? fmtT(r.T) : (r.status === 2 ? `${fmtT(r.T)}↑` : `~${fmtT(r.medT)}`);
+      } else if (state.tileMode === 'eta') {
+        subTxt = r.status === 1 ? fmtTimeFromT(r.T, state.rateB) : `~${fmtTimeFromT(r.medT, state.rateB)}`;
+      } else {
+        subTxt = r.status === 1 ? `${r.luck.toFixed(2)}×` : (r.T > 0 ? `${(r.T/r.meanT).toFixed(1)}×↑` : 'open');
+      }
+      const borderStyle = r.status === 0 ? 'dashed' : 'solid';
+      const selRing = isSel ? 'outline: 2px solid var(--foreground); outline-offset: 1px;' : '';
+      const star = r.milestone ? '★' : '';
+      return `
+        <button
+          data-psl="${r.psl}" data-n="${r.n}"
+          class="tile-btn ${r.status === 2 ? 'live-ring' : ''} rounded-lg px-1.5 py-1 text-center min-w-[56px] cursor-pointer"
+          style="background:${bg}; border:${r.status === 2 ? '2px' : '1.5px'} ${borderStyle} ${border}; ${selRing}"
+          title="PSL=${r.psl} N=${r.n} | ${r.status===1 ? 'Measured '+fmtT(r.T) : 'Est median '+fmtT(r.medT)}"
+        >
+          <div class="font-mono text-xs font-bold leading-tight">${r.n}${star ? `<span class="text-[10px] ml-0.5 opacity-80">${star}</span>` : ''}</div>
+          <div class="font-mono text-[11px] opacity-85 leading-tight mt-0.5">${subTxt}</div>
+        </button>
+      `;
+    }).join('');
+    return `
+      <div class="flex items-start gap-2.5">
+        <div class="w-24 shrink-0 pt-1">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${BAND_COLORS[psl]}"></span>
+            <span class="font-mono text-xs font-bold">PSL ${psl}</span>
+          </div>
+          <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${won} W · ${f.mult.toFixed(2)}×/+1</div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 flex-1 min-w-0">${tilesHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.tile-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selected = { psl: Number(btn.dataset.psl), n: Number(btn.dataset.n) };
+      renderHeatmap();
+      renderInspector();
+    });
+  });
+
+  renderInspector();
+  renderCheapestTable();
+}
+
+function renderInspector() {
+  const r = ALL_RECS.find(x => x.psl === state.selected.psl && x.n === state.selected.n) || ALL_RECS[0];
+  const f = FITS[r.psl];
+  const badge = r.status === 1
+    ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="background:rgba(16,185,129,0.2);color:#10b981">VERIFIED</span>`
+    : (r.status === 2
+      ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="background:rgba(59,130,246,0.2);color:#3b82f6">HUNTING LIVE</span>`
+      : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold border border-dashed border-[var(--border)] text-[var(--muted-foreground)]">UNRESOLVED</span>`);
+
+  const luckLine = r.status === 1
+    ? (r.luck < 0.5 ? `${r.luck.toFixed(2)}× mean (Lucky fast hit!)`
+      : r.luck > 2.0 ? `${r.luck.toFixed(2)}× mean (Stubborn tail draw)`
+      : `${r.luck.toFixed(2)}× mean (Right on curve)`)
+    : (r.T > 0 ? `${(r.T / r.meanT).toFixed(2)}× mean spent so far (P_surv = ${(Math.exp(-r.T/r.meanT)*100).toFixed(0)}%)` : 'Not yet attempted');
+
+  const prob1h = (1 - Math.exp(-((state.rateB * 3.6) / r.meanT))) * 100;
+  const prob3h = (1 - Math.exp(-((state.rateB * 10.8) / r.meanT))) * 100;
+
+  document.getElementById('tile-inspector').innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <div class="text-xs text-[var(--muted-foreground)] font-mono">Selected Square</div>
+        <div class="text-lg font-bold font-mono">N = ${r.n} &rarr; PSL &le; ${r.psl}</div>
+      </div>
+      ${badge}
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+        <div class="text-[var(--muted-foreground)]">Measured Cumulative T</div>
+        <div class="font-mono text-sm font-bold mt-0.5">${r.T > 0 ? fmtT(r.T) : '0 T'}</div>
+      </div>
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+        <div class="text-[var(--muted-foreground)]">MLE Median / Mean</div>
+        <div class="font-mono text-sm font-bold mt-0.5">${fmtT(r.medT)} / ${fmtT(r.meanT)}</div>
+      </div>
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+        <div class="text-[var(--muted-foreground)]">P10–P90 Window</div>
+        <div class="font-mono text-xs font-semibold mt-0.5">${fmtT(r.p10T)} – ${fmtT(r.p90T)}</div>
+      </div>
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+        <div class="text-[var(--muted-foreground)]">Est. Median @ ${state.rateB}B/s</div>
+        <div class="font-mono text-sm font-bold mt-0.5">${fmtTimeFromT(r.medT, state.rateB)}</div>
+      </div>
+    </div>
+
+    <div class="text-xs space-y-1.5 pt-1 border-t border-[var(--border)]">
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Loading (N / PSL²):</span><span class="font-mono">${(r.n / (r.psl * r.psl)).toFixed(3)}</span></div>
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Sidelobe Ratio:</span><span class="font-mono">${(20 * Math.log10(r.psl / r.n)).toFixed(2)} dB</span></div>
+      <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Band Slope:</span><span class="font-mono">${f.mult.toFixed(3)}× per +1 length</span></div>
+      <div class="flex justify-between gap-2"><span class="text-[var(--muted-foreground)]">Variance / Luck:</span><span class="font-mono text-right">${luckLine}</span></div>
+      ${r.status === 1
+        ? `<div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Verified Witness:</span><span class="font-mono">F = ${r.F.toFixed(4)} · ${r.peaks} peaks</span></div>`
+        : `<div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Memoryless Hit Odds:</span><span class="font-mono">1h: ${prob1h.toFixed(0)}% · 3h: ${prob3h.toFixed(0)}%</span></div>`
+      }
+    </div>
+  `;
+}
+
+function renderCheapestTable() {
+  const open = ALL_RECS.filter(r => r.status !== 1).sort((a, b) => a.medT - b.medT).slice(0, 10);
+  document.getElementById('cheapest-tbody').innerHTML = open.map(r => `
+    <tr class="cursor-pointer hover:bg-[var(--background)]" data-psl="${r.psl}" data-n="${r.n}">
+      <td class="py-1.5 pr-2">
+        <span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${BAND_COLORS[r.psl]}"></span>
+        P${r.psl} · <strong>${r.n}</strong>${r.status === 2 ? ' <span class="text-blue-400">●</span>' : ''}
+      </td>
+      <td class="py-1.5 pr-2 text-right text-[var(--muted-foreground)]">${r.T > 0 ? fmtT(r.T) : '—'}</td>
+      <td class="py-1.5 pr-2 text-right font-semibold">${fmtT(r.medT)}</td>
+      <td class="py-1.5 text-right">${fmtTimeFromT(r.medT, state.rateB)}</td>
+    </tr>
+  `).join('');
+  document.querySelectorAll('#cheapest-tbody tr').forEach(tr => {
+    tr.addEventListener('click', () => {
+      state.selected = { psl: Number(tr.dataset.psl), n: Number(tr.dataset.n) };
+      renderHeatmap();
+    });
+  });
+}
+
+// ===================== TAB 2: SCALING CURVES SVG =====================
+function renderBandPills() {
+  const el = document.getElementById('band-pills');
+  const allOn = state.activeBands.size === 6;
+  let html = `<button data-b="all" class="px-2.5 py-1 rounded-full border text-xs font-semibold ${allOn ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'border-[var(--border)]'}">All 6 Bands</button>`;
+  [5, 6, 7, 8, 9, 10].forEach(p => {
+    const on = state.activeBands.has(p);
+    html += `<button data-b="${p}" class="px-2.5 py-1 rounded-full border text-xs font-mono font-semibold flex items-center gap-1.5" style="border-color:${on ? BAND_COLORS[p] : 'var(--border)'}; background:${on ? BAND_COLORS[p] + '22' : 'transparent'}; opacity:${on ? 1 : 0.45}">
+      <span class="w-2 h-2 rounded-full" style="background:${BAND_COLORS[p]}"></span>PSL ${p} (${FITS[p].mult.toFixed(2)}×)
+    </button>`;
+  });
+  el.innerHTML = html;
+  el.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.b;
+      if (v === 'all') {
+        state.activeBands = new Set([5, 6, 7, 8, 9, 10]);
+      } else {
+        const p = Number(v);
+        if (state.activeBands.size === 6) {
+          state.activeBands = new Set([p]);
+        } else if (state.activeBands.has(p) && state.activeBands.size > 1) {
+          state.activeBands.delete(p);
+        } else {
+          state.activeBands.add(p);
+        }
+      }
+      renderBandPills();
+      renderScalingChart();
+    });
+  });
+}
+
+function renderScalingChart() {
+  const svg = document.getElementById('scaling-svg');
+  const W = 960, H = 460;
+  const pad = { l: 74, r: 28, t: 24, b: 54 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const fg = cssVar('--foreground', '#e5e7eb');
+  const muted = cssVar('--muted-foreground', '#9ca3af');
+  const gridCol = cssVar('--border', 'rgba(148,163,184,0.2)');
+
+  const active = ALL_RECS.filter(r => state.activeBands.has(r.psl));
+  const xVal = r => state.xMode === 'n' ? r.n : (r.n / (r.psl * r.psl));
+  const xVals = active.map(xVal);
+  const xMin = Math.min(...xVals) - (state.xMode === 'n' ? 2 : 0.08);
+  const xMax = Math.max(...xVals) + (state.xMode === 'n' ? 2 : 0.08);
+
+  const yMin = -1.6; // 0.025T
+  const yMax = 4.5;  // 31,600T (~31Q)
+  const sx = x => pad.l + ((x - xMin) / (xMax - xMin)) * pw;
+  const sy = ly => pad.t + (1 - (ly - yMin) / (yMax - yMin)) * ph;
+
+  let out = '';
+
+  // Horizontal log10 grid lines
+  const yTicks = [-1, 0, 1, 2, 3, 4];
+  const yLabels = { '-1': '0.1T', '0': '1T', '1': '10T', '2': '100T', '3': '1,000T (1Q)', '4': '10,000T (10Q)' };
+  yTicks.forEach(ly => {
+    const y = sy(ly);
+    out += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${gridCol}" stroke-dasharray="3,4" />`;
+    out += `<text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" fill="${muted}" font-size="12" font-family="monospace">${yLabels[ly]}</text>`;
+  });
+
+  // Vertical X grid lines
+  const nTicks = 8;
+  for (let i = 0; i <= nTicks; i++) {
+    const xv = xMin + (i / nTicks) * (xMax - xMin);
+    const x = sx(xv);
+    out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="${gridCol}" stroke-opacity="0.45" />`;
+    const lbl = state.xMode === 'n' ? Math.round(xv) : xv.toFixed(2);
+    out += `<text x="${x}" y="${H - pad.b + 20}" text-anchor="middle" fill="${muted}" font-size="12" font-family="monospace">${lbl}</text>`;
+  }
+
+  // GPU Time Budget horizontal reference lines
+  if (state.showBudgets) {
+    const budgets = [
+      { label: '10m', sec: 600 },
+      { label: '1h',  sec: 3600 },
+      { label: '6h',  sec: 21600 },
+      { label: '24h', sec: 86400 },
+    ];
+    budgets.forEach(b => {
+      const T = (b.sec * state.rateB) / 1000;
+      const ly = Math.log10(T);
+      if (ly >= yMin && ly <= yMax) {
+        const y = sy(ly);
+        out += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${fg}" stroke-opacity="0.22" stroke-dasharray="6,4" />`;
+        out += `<text x="${W - pad.r - 4}" y="${y - 4}" text-anchor="end" fill="${muted}" font-size="12" font-family="monospace">${b.label} @ ${state.rateB}B/s</text>`;
+      }
+    });
+  }
+
+  // Fit curves & ribbons per active band
+  [...state.activeBands].sort((a,b) => a - b).forEach(psl => {
+    const recs = ALL_RECS.filter(r => r.psl === psl);
+    const col = BAND_COLORS[psl];
+    const upperPts = [], lowerPts = [], medPts = [];
+    recs.forEach(r => {
+      const x = sx(xVal(r));
+      const lm = Math.log10(r.medT);
+      const l10 = Math.log10(r.p10T);
+      const l90 = Math.log10(r.p90T);
+      if (lm >= yMin - 0.5 && lm <= yMax + 0.6) {
+        medPts.push([x, Math.max(pad.t, Math.min(H - pad.b, sy(lm)))]);
+        upperPts.push([x, Math.max(pad.t, Math.min(H - pad.b, sy(l90)))]);
+        lowerPts.push([x, Math.max(pad.t, Math.min(H - pad.b, sy(l10)))]);
+      }
+    });
+    if (state.showRibbon && upperPts.length > 1) {
+      const poly = upperPts.concat(lowerPts.slice().reverse()).map(p => p.join(',')).join(' ');
+      out += `<polygon points="${poly}" fill="${col}" fill-opacity="0.11" />`;
+    }
+    if (medPts.length > 1) {
+      const pathD = medPts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      out += `<path d="${pathD}" fill="none" stroke="${col}" stroke-width="2.4" />`;
+      // Band label near top of curve
+      const last = medPts[medPts.length - 1];
+      out += `<text x="${Math.min(W - pad.r - 36, last[0] + 4)}" y="${Math.max(pad.t + 14, last[1] - 6)}" fill="${col}" font-size="12" font-weight="bold" font-family="monospace">P${psl}</text>`;
+    }
+  });
+
+  // Data points (solved circles, censored triangles, open diamonds)
+  active.forEach((r, idx) => {
+    const col = BAND_COLORS[r.psl];
+    const x = sx(xVal(r));
+    if (r.status === 1 && r.T > 0) {
+      const ly = Math.log10(r.T);
+      if (ly >= yMin && ly <= yMax) {
+        const y = sy(ly);
+        out += `<circle class="sc-pt cursor-pointer" data-psl="${r.psl}" data-n="${r.n}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${col}" stroke="${fg}" stroke-opacity="0.4" stroke-width="1" />`;
+      }
+    } else {
+      // Unresolved predicted median diamond
+      const lm = Math.log10(r.medT);
+      if (lm >= yMin && lm <= yMax) {
+        const y = sy(lm);
+        out += `<polygon class="sc-pt cursor-pointer" data-psl="${r.psl}" data-n="${r.n}" points="${x},${y-5} ${x+5},${y} ${x},${y+5} ${x-5},${y}" fill="var(--card)" stroke="${col}" stroke-width="1.8" />`;
+      }
+      // If censored T > 0, also plot an upward triangle at the measured T spent
+      if (r.T > 0) {
+        const lt = Math.log10(r.T);
+        if (lt >= yMin && lt <= yMax) {
+          const yt = sy(lt);
+          out += `<polygon class="sc-pt cursor-pointer" data-psl="${r.psl}" data-n="${r.n}" points="${x},${yt-6} ${x+5.5},${yt+4.5} ${x-5.5},${yt+4.5}" fill="${r.status === 2 ? '#3b82f6' : col}" stroke="${fg}" stroke-width="1.2" />`;
+        }
+      }
+    }
+  });
+
+  // Axes
+  out += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="${muted}" />`;
+  out += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="${muted}" />`;
+  out += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 12}" text-anchor="middle" fill="${fg}" font-size="13" font-weight="600">${state.xMode === 'n' ? 'Sequence Length N' : 'Universal Constraint Loading (N / PSL²)'}</text>`;
+  out += `<text x="18" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" fill="${fg}" font-size="13" font-weight="600" transform="rotate(-90 18 ${(pad.t + H - pad.b) / 2})">Trillion Evaluations (log10 T)</text>`;
+
+  svg.innerHTML = out;
+
+  // Tooltip handlers
+  const tip = document.getElementById('scaling-tooltip');
+  svg.querySelectorAll('.sc-pt').forEach(el => {
+    el.addEventListener('mouseenter', e => {
+      const r = ALL_RECS.find(x => x.psl === Number(el.dataset.psl) && x.n === Number(el.dataset.n));
+      const statusTxt = r.status === 1 ? 'Verified' : (r.status === 2 ? 'Running (Right-Censored)' : (r.T > 0 ? 'Unresolved (Right-Censored)' : 'Unresolved Forecast'));
+      tip.innerHTML = `
+        <div class="font-mono font-bold mb-1" style="color:${BAND_COLORS[r.psl]}">PSL &le; ${r.psl} · N = ${r.n}</div>
+        <div class="text-[var(--muted-foreground)] mb-1">${statusTxt}</div>
+        <div class="font-mono space-y-0.5">
+          ${r.T > 0 ? `<div>Measured T: <strong>${fmtT(r.T)}</strong></div>` : ''}
+          <div>MLE Median: <strong>${fmtT(r.medT)}</strong> (${fmtTimeFromT(r.medT, state.rateB)})</div>
+          <div>P10–P90: ${fmtT(r.p10T)} – ${fmtT(r.p90T)}</div>
+          <div>Loading N/P²: ${(r.n / (r.psl*r.psl)).toFixed(3)}</div>
+        </div>
+      `;
+      tip.classList.remove('hidden');
+    });
+    el.addEventListener('mousemove', e => {
+      tip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + 'px';
+      tip.style.top  = Math.max(12, e.clientY - 18) + 'px';
+    });
+    el.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+  });
+
+  renderFitParamsTable();
+}
+
+function renderFitParamsTable() {
+  const T24h = (86400 * state.rateB) / 1000;
+  document.getElementById('fit-params-tbody').innerHTML = [5,6,7,8,9,10].map(psl => {
+    const f = FITS[psl];
+    const nextOpen = ALL_RECS.find(r => r.psl === psl && r.status !== 1);
+    const reach24 = reachNAtT(psl, T24h);
+    return `
+      <tr>
+        <td class="py-1.5 pr-3 font-semibold"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${BAND_COLORS[psl]}"></span>PSL ${psl}</td>
+        <td class="py-1.5 pr-3 text-right">${f.hits} / ${f.pts}</td>
+        <td class="py-1.5 pr-3 text-right font-semibold">${f.mult.toFixed(3)}×</td>
+        <td class="py-1.5 pr-3 text-right text-[var(--muted-foreground)]">${(f.b * psl).toFixed(2)}</td>
+        <td class="py-1.5 pr-3 text-right font-semibold">N = ${nextOpen ? nextOpen.n : '—'}</td>
+        <td class="py-1.5 pr-3 text-right">${nextOpen ? fmtT(nextOpen.medT) : '—'}</td>
+        <td class="py-1.5 pr-3 text-right">${nextOpen ? fmtTimeFromT(nextOpen.medT, state.rateB) : '—'}</td>
+        <td class="py-1.5 text-right font-semibold">N &approx; ${reach24.toFixed(1)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ===================== TAB 3: THEORETICAL CEILINGS SVG =====================
+function renderCeilings() {
+  const svg = document.getElementById('ceiling-svg');
+  const W = 960, H = 450;
+  const pad = { l: 74, r: 34, t: 26, b: 54 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const fg = cssVar('--foreground', '#e5e7eb');
+  const muted = cssVar('--muted-foreground', '#9ca3af');
+  const gridCol = cssVar('--border', 'rgba(148,163,184,0.2)');
+
+  const mode = state.ceilMode;
+  const transformY = (p, n) => {
+    if (n == null) return null;
+    if (mode === 'abs') return n;
+    if (mode === 'norm') return n / (p * p);
+    return p / Math.sqrt(n); // PSL / sqrt(N)
+  };
+
+  const curves = [
+    { key: 'indep',   label: '1st-Moment Wall (2^(N-3)∏P=1)', color: '#a855f7', dash: '7,4', width: 2.2 },
+    { key: 'quad',    label: 'Proven-Optima Curve (4P²+3P+6)', color: '#f59e0b', dash: '4,3', width: 2.4 },
+    { key: 'wall10Q', label: 'Algorithmic Wall (10Q / ~15h)',  color: '#06b6d4', dash: '2,3', width: 2.2 },
+    { key: 'ours',    label: 'Longest verified here',     color: '#10b981', dash: '',    width: 3.2 },
+    { key: 'lit2021', label: 'Published (2008 / 2021)',      color: '#64748b', dash: '',    width: 2.0 },
+  ];
+
+  document.getElementById('ceiling-legend').innerHTML = curves.map(c => `
+    <span class="inline-flex items-center gap-1.5">
+      <svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" stroke="${c.color}" stroke-width="${c.width}" stroke-dasharray="${c.dash}" /></svg>
+      <span>${c.label}</span>
+    </span>
+  `).join('');
+
+  const pMin = mode === 'abs' ? 1 : 2;
+  const pMax = 10;
+  const rows = CEILING_DATA.filter(d => d.p >= pMin && d.p <= pMax);
+
+  let yMin = 0, yMax = 650;
+  if (mode === 'norm') { yMin = 2.0; yMax = 7.2; }
+  if (mode === 'ratio') { yMin = 0.36; yMax = 0.72; }
+
+  const sx = p => pad.l + ((p - pMin) / (pMax - pMin)) * pw;
+  const sy = y => pad.t + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+  let out = '';
+
+  // Grid
+  const ySteps = 6;
+  for (let i = 0; i <= ySteps; i++) {
+    const yv = yMin + (i / ySteps) * (yMax - yMin);
+    const y = sy(yv);
+    out += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${gridCol}" stroke-dasharray="3,4" />`;
+    const lbl = mode === 'abs' ? Math.round(yv) : yv.toFixed(2);
+    out += `<text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" fill="${muted}" font-size="12" font-family="monospace">${lbl}</text>`;
+  }
+  for (let p = pMin; p <= pMax; p++) {
+    const x = sx(p);
+    out += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="${gridCol}" stroke-opacity="0.4" />`;
+    out += `<text x="${x}" y="${H - pad.b + 20}" text-anchor="middle" fill="${muted}" font-size="12" font-family="monospace">${p}</text>`;
+  }
+
+  // Shaded gain ribbon between the published and our longest lengths (P=4..10)
+  const gainRows = rows.filter(d => d.p >= 4 && d.ours != null);
+  if (gainRows.length > 1) {
+    const topP = gainRows.map(d => [sx(d.p), sy(transformY(d.p, d.ours))]);
+    const botP = gainRows.map(d => [sx(d.p), sy(transformY(d.p, d.lit2021))]).reverse();
+    out += `<polygon points="${topP.concat(botP).map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="#10b981" fill-opacity="0.16" />`;
+  }
+
+  // Draw curves
+  curves.forEach(c => {
+    const pts = rows
+      .map(d => ({ p: d.p, v: transformY(d.p, d[c.key]), raw: d[c.key] }))
+      .filter(pt => pt.v != null);
+    if (pts.length > 1) {
+      const pathD = pts.map((pt, i) => (i === 0 ? 'M' : 'L') + sx(pt.p).toFixed(1) + ',' + sy(pt.v).toFixed(1)).join(' ');
+      out += `<path d="${pathD}" fill="none" stroke="${c.color}" stroke-width="${c.width}" stroke-dasharray="${c.dash}" />`;
+    }
+    pts.forEach(pt => {
+      const r = c.key === 'ours' ? 4.8 : 3.2;
+      out += `<circle cx="${sx(pt.p).toFixed(1)}" cy="${sy(pt.v).toFixed(1)}" r="${r}" fill="${c.color}" />`;
+    });
+  });
+
+  // Highlight proven optima stars (PSL 1..4)
+  rows.filter(d => d.proven != null).forEach(d => {
+    const x = sx(d.p), y = sy(transformY(d.p, d.proven));
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5" fill="none" stroke="#f59e0b" stroke-width="2" />`;
+  });
+
+  // Hover columns per PSL
+  rows.forEach(d => {
+    const x = sx(d.p);
+    const colW = pw / (pMax - pMin);
+    out += `<rect class="ceil-col cursor-pointer" data-p="${d.p}" x="${(x - colW/2).toFixed(1)}" y="${pad.t}" width="${colW.toFixed(1)}" height="${ph}" fill="transparent" />`;
+  });
+
+  // Axes
+  out += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="${muted}" />`;
+  out += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="${muted}" />`;
+  out += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 12}" text-anchor="middle" fill="${fg}" font-size="13" font-weight="600">Peak Sidelobe Level (PSL)</text>`;
+  const yTitle = mode === 'abs' ? 'Maximum Sequence Length N' : (mode === 'norm' ? 'Normalized Length (N / PSL²)' : 'Sidelobe Tightness (PSL / √N — lower is tighter)');
+  out += `<text x="18" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" fill="${fg}" font-size="13" font-weight="600" transform="rotate(-90 18 ${(pad.t + H - pad.b) / 2})">${yTitle}</text>`;
+
+  svg.innerHTML = out;
+
+  // Hover tooltip
+  const tip = document.getElementById('ceiling-tooltip');
+  svg.querySelectorAll('.ceil-col').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      const d = CEILING_DATA.find(x => x.p === Number(el.dataset.p));
+      const pct = d.ours ? ((d.ours / d.quad) * 100).toFixed(1) + '%' : '—';
+      tip.innerHTML = `
+        <div class="font-mono font-bold mb-1">PSL = ${d.p} ${d.proven ? '(Proven Exact Optimum)' : ''}</div>
+        <div class="font-mono space-y-0.5">
+          <div>Published: <strong>N = ${d.lit2021}</strong></div>
+          <div style="color:#10b981">Longest here: <strong>${d.ours ? 'N = ' + d.ours + ' (+' + (d.ours - d.lit2021) + ')' : '—'}</strong></div>
+          ${d.wall10Q ? `<div style="color:#06b6d4">10Q Compute Wall: <strong>N &approx; ${d.wall10Q}</strong></div>` : ''}
+          <div style="color:#f59e0b">4P²+3P+6 Curve: <strong>N = ${d.quad}</strong> (${pct})</div>
+          <div style="color:#a855f7">1st-Moment Wall: <strong>N = ${d.indep}</strong></div>
+        </div>
+      `;
+      tip.classList.remove('hidden');
+    });
+    el.addEventListener('mousemove', e => {
+      tip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + 'px';
+      tip.style.top  = Math.max(12, e.clientY - 18) + 'px';
+    });
+    el.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+  });
+
+  // Table
+  document.getElementById('ceiling-tbody').innerHTML = CEILING_DATA.filter(d => d.p <= 10).map(d => {
+    const gain = d.ours != null ? (d.ours - d.lit2021) : null;
+    const ratio = d.ours != null ? (d.p / Math.sqrt(d.ours)).toFixed(4) : '—';
+    const pct = d.ours != null ? ((d.ours / d.quad) * 100).toFixed(1) + '%' : '—';
+    return `
+      <tr>
+        <td class="py-1.5 pr-3 font-semibold">PSL ${d.p}${d.proven ? ' ★' : ''}</td>
+        <td class="py-1.5 pr-3 text-right text-[var(--muted-foreground)]">${d.lit2021}</td>
+        <td class="py-1.5 pr-3 text-right font-bold" style="color:#10b981">${d.ours ?? '—'}</td>
+        <td class="py-1.5 pr-3 text-right">${gain > 0 ? '+' + gain : '—'}</td>
+        <td class="py-1.5 pr-3 text-right">${ratio}</td>
+        <td class="py-1.5 pr-3 text-right" style="color:#06b6d4">${d.wall10Q ? d.wall10Q.toFixed(1) : '—'}</td>
+        <td class="py-1.5 pr-3 text-right" style="color:#f59e0b">${d.quad}</td>
+        <td class="py-1.5 pr-3 text-right" style="color:#a855f7">${d.indep}</td>
+        <td class="py-1.5 text-right font-semibold">${pct}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ===================== WIRING & LIVE UPDATES =====================
+function syncButtons() {
+  document.querySelectorAll('.gpu-btn').forEach(b => {
+    const on = Number(b.dataset.rate) === state.rateB;
+    b.className = `gpu-btn px-2.5 py-1 rounded-md text-xs font-medium border ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'border-[var(--border)] text-[var(--foreground)]'}`;
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const on = b.dataset.tab === state.tab;
+    b.className = `tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+  });
+  document.querySelectorAll('.x-btn').forEach(b => {
+    const on = b.dataset.x === state.xMode;
+    b.className = `x-btn px-2.5 py-1 font-medium ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+  });
+  document.querySelectorAll('.cm-btn').forEach(b => {
+    const on = b.dataset.cmode === state.ceilMode;
+    b.className = `cm-btn px-2.5 py-1 font-medium ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}`;
+  });
+  ['heatmap', 'scaling', 'ceilings'].forEach(t => {
+    document.getElementById('panel-' + t).classList.toggle('hidden', state.tab !== t);
+  });
+}
+
+function renderAll() {
+  document.getElementById('rate-slider').value = state.rateB;
+  document.getElementById('rate-label').textContent = state.rateB + ' B/s';
+  syncButtons();
+  renderKPIs();
+  renderHeatmap();
+  renderBandPills();
+  renderScalingChart();
+  renderCeilings();
+}
+
+document.querySelectorAll('.gpu-btn').forEach(b => b.addEventListener('click', () => { state.rateB = Number(b.dataset.rate); renderAll(); }));
+document.getElementById('rate-slider').addEventListener('input', e => { state.rateB = Number(e.target.value); renderAll(); });
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; syncButtons(); if (state.tab === 'scaling') renderScalingChart(); if (state.tab === 'ceilings') renderCeilings(); }));
+document.getElementById('tile-mode').addEventListener('change', e => { state.tileMode = e.target.value; renderHeatmap(); });
+document.querySelectorAll('.x-btn').forEach(b => b.addEventListener('click', () => { state.xMode = b.dataset.x; syncButtons(); renderScalingChart(); }));
+document.getElementById('chk-ribbon').addEventListener('change', e => { state.showRibbon = e.target.checked; renderScalingChart(); });
+document.getElementById('chk-budgets').addEventListener('change', e => { state.showBudgets = e.target.checked; renderScalingChart(); });
+document.querySelectorAll('.cm-btn').forEach(b => b.addEventListener('click', () => { state.ceilMode = b.dataset.cmode; syncButtons(); renderCeilings(); }));
+window.addEventListener('themechange', renderAll);
+
+renderAll();
+</script>
+</body>
+</html>

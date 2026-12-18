@@ -1,0 +1,88 @@
+{
+  "n": 1024,
+  "psl": 22,
+  "energy": 98424,
+  "merit_factor": 5.3268308543,
+  "normalized_db": -33.357546,
+  "peak_lags": [
+    [
+      150,
+      22
+    ],
+    [
+      174,
+      -22
+    ],
+    [
+      244,
+      -22
+    ],
+    [
+      274,
+      -22
+    ],
+    [
+      398,
+      22
+    ],
+    [
+      412,
+      -22
+    ],
+    [
+      650,
+      22
+    ],
+    [
+      810,
+      -22
+    ],
+    [
+      840,
+      -22
+    ],
+    [
+      888,
+      22
+    ]
+  ],
+  "origin": "Legendre search",
+  "encoding": "MSB first, 1 maps to +1. Zero-based indices. Omit lag zero.",
+  "construction": {
+    "prime": 1019,
+    "start": 225,
+    "zero": -1,
+    "flip_sites": [
+      3,
+      144,
+      412,
+      479,
+      712
+    ]
+  },
+  "beam_replay": {
+    "start": "p1019_225_-1",
+    "mode": "4128_201_5_2",
+    "seed": "0",
+    "step": "5",
+    "tests": "295936",
+    "target": "21",
+    "screen_rank": 32,
+    "ordered_sites": [
+      412,
+      3,
+      479,
+      144,
+      712
+    ]
+  },
+  "search": {
+    "start": "p1019_225_-1",
+    "mode": "2_0_8_2",
+    "seed": "3100034",
+    "step": "53",
+    "tests": "163840",
+    "target": "22"
+  },
+  "hex": "a84f2c0bae69bf6eb99323577780b8d454bffb7e36395c6921e1f8ce9a3feda0db0fddb89103c93e9200e9a3381e1eda7158e4e84840b57538bf84444ecd98a2409a628bf2c37894e625e99ef9dc83fe2a97a52134b958a0ab8431dd8e987daa2c84b89716f65d520f3472239ef957d72b169bdad0b55c01f623043342dcc6b7"
+}

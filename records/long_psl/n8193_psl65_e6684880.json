@@ -1,0 +1,139 @@
+{
+  "n": 8193,
+  "psl": 65,
+  "energy": 6684880,
+  "merit_factor": 5.0206771849,
+  "normalized_db": -42.010592,
+  "peak_lags": [
+    [
+      18,
+      -65
+    ],
+    [
+      1212,
+      -65
+    ],
+    [
+      1804,
+      -65
+    ],
+    [
+      2242,
+      -65
+    ],
+    [
+      3366,
+      65
+    ],
+    [
+      4896,
+      65
+    ],
+    [
+      6114,
+      65
+    ],
+    [
+      6226,
+      65
+    ]
+  ],
+  "origin": "Legendre search",
+  "encoding": "MSB first, 1 maps to +1. Zero-based indices. Omit lag zero.",
+  "construction": {
+    "prime": 8147,
+    "start": 2041,
+    "zero": 1,
+    "flip_sites": [
+      10,
+      38,
+      79,
+      238,
+      286,
+      318,
+      320,
+      323,
+      383,
+      386,
+      520,
+      529,
+      541,
+      555,
+      580,
+      640,
+      862,
+      871,
+      884,
+      1102,
+      1140,
+      1387,
+      1732,
+      1974,
+      1976,
+      2283,
+      2383,
+      2799,
+      2809,
+      2928,
+      3264,
+      3398,
+      4041,
+      4043,
+      4051,
+      4078,
+      4294,
+      4365,
+      4538,
+      4903,
+      4996,
+      5036,
+      5042,
+      5568,
+      5583,
+      5600,
+      5682,
+      5691,
+      5775,
+      5873,
+      5935,
+      6119,
+      6130,
+      6245,
+      6326,
+      6340,
+      6350,
+      6355,
+      6365,
+      6424,
+      6457,
+      6570,
+      6707,
+      7194,
+      7202,
+      7259,
+      7350,
+      7375,
+      7539,
+      7546,
+      7576,
+      7586,
+      7623,
+      7638,
+      7690,
+      7932,
+      8030,
+      8034,
+      8100,
+      8117
+    ]
+  },
+  "search": {
+    "start": "p8147_2041_1",
+    "mode": "4128_201_5_2",
+    "seed": "5",
+    "step": "80",
+    "tests": "21244449",
+    "target": "64"
+  },
+  "hex": "1d9ab13dd722bbd615ef80e8216e771d7491847f0859b4e06e1f5859d285aafcb6ab8c321fe0d0a1c4718541d45a8c1c1dc831b4fbd79caa48be063fe4fa8b7f7e668a7d19c3dc94974dad1677c1193d0ed4b6fd5ffb3b754fb66b33cd783bfc1af230837db50d321bce5b41cfb24238e1d9f28b587a53f7ac086f3d0ff537d59c686c5d4187f5de0da0e7764a4b054e49d87d1974f5699c5a36a2ebd256a972a96a44f1a3b37229b3a252b78d12da84e211628ddd538414ab4ad6ee471cc3dde4cffba26e1bf2f92a7b95f805e502a763bc5a7ba8c83f758008da9843179370b7970767128eaa67caacf5c7f330a5bbf47c46af9f3b518eb236cd72d3f7b21034b14c93b2847523060a9dc1d0225af3301c50caac19aa8eb7191f1612f336173de6a4ef7e5103ecea2185c2391abf585fe05621ab60b02789ba200cd8443cc71d8894ad2ad7de35444eb977b8dea4f74e12b5ba326bb1323a70dda96ab14a9db428ba93a5c66950d16741e46d8dcf2dad911afa4f84501e7d45c9e9c65413500f4309efca1035a1e52eb06478e33db60e7d258c27b34f52513ef3b0a7c023e14c3329920d512320050092d48743677c11974a4d96d6c47c6641be9181012ea0d8039f82edaac61420d273ec63c7cea5d47d5e71967af4f805b3ce2a92c0a85eb465e50789f8d265ef01de76d14711897be8fa08579422b914497086417774b57a1dbf0c7e65726fb5fb151365310ba825cafd8f57060e3dcf39d7fa6b291f39e0302b4163a0b7176d57661cf4f13f758ac648ca981995629a7208cca3478dc8f71c9b6a6d13a19b9486d2578fccb5d785df8f638c8350e922a2ad35ddbe7d1e9eb3e64ac8982025262794bf6fe32899c7689c22495d4a7e13f52c7ac130711a2869051495df8e181bb08406dd14f7ccdf1080b22501eaef750b67ebc98e134e95d53a618b01818dbc6dff90121334aef7f9b9308df4af3ed2a361a6c657ed9301b757ba120a13f59ce81c8cdb4b016dddd90817753a05578392fcda2095d8177f012f3a4dc825f01781d627f0701d968f871c386713993695530596cbc6aed26cc6e33c78e3c1d2c8fe3e03720fc2fe0bfd89b4616fe062ff8a9d741816c7c2abf46a32fd6c88812fe5a499d8fd18c202f5f6f442a64fe6c902b2934fa75790615a09de6c4c00115a66f6fec0093849cfcfe5cf346a8ad1a6f1cd850325ea21150feb765fdee099821ae893fbde44fcf1c08adaebed3d74ee3e6f94396a06f031b8adb37cdd338cdd6701225ac3736b7f7c5d95b3065090e830688a6957576d1ea7d9c721c08bc28a5981c2b693d8c0cf46e92520d8e21d89e3a7199df634d32ac8fcd59db395ca206e1a18f322a922e25f472fa55e7f0c60ed6534028c218971f3e2a1c8158b7d45ee6b26aee40a41362b3039e148f4aa5a622fb3d627baec5"
+}

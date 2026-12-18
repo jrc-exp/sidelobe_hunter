@@ -1,0 +1,107 @@
+{
+  "n": 4096,
+  "psl": 45,
+  "energy": 1587536,
+  "merit_factor": 5.2840426926,
+  "normalized_db": -39.182949,
+  "peak_lags": [
+    [
+      705,
+      45
+    ],
+    [
+      819,
+      -45
+    ],
+    [
+      1123,
+      45
+    ],
+    [
+      1443,
+      -45
+    ],
+    [
+      1741,
+      -45
+    ],
+    [
+      2651,
+      45
+    ],
+    [
+      2853,
+      45
+    ],
+    [
+      2943,
+      -45
+    ],
+    [
+      3309,
+      -45
+    ],
+    [
+      3523,
+      -45
+    ],
+    [
+      3535,
+      -45
+    ]
+  ],
+  "origin": "Legendre search",
+  "encoding": "MSB first, 1 maps to +1. Zero-based indices. Omit lag zero.",
+  "construction": {
+    "prime": 4051,
+    "start": 939,
+    "zero": -1,
+    "flip_sites": [
+      68,
+      207,
+      218,
+      318,
+      445,
+      465,
+      660,
+      661,
+      724,
+      750,
+      758,
+      826,
+      836,
+      861,
+      1022,
+      1116,
+      1207,
+      1763,
+      2130,
+      2137,
+      2140,
+      2141,
+      2149,
+      2163,
+      2666,
+      3107,
+      3112,
+      3296,
+      3682,
+      3804,
+      3920,
+      3950,
+      3993,
+      4082,
+      4089,
+      4095
+    ]
+  },
+  "search": {
+    "start": "p4051_937_-1",
+    "mode": "1546_104_5_1",
+    "seed": "4070023",
+    "step": "517",
+    "tests": "6310192",
+    "target": "45"
+  },
+  "hex": "14557a290dddfb8b1778eeda00ef5827f5766be2bf0f61b1a07b50d2cf176e71ca0e43cf92d090726b699dfed59af2aa1718fa7bd23ef4795b880676334ba36c38ccb3efa8e93c37db37d51b8018705db34863f5bb41c2b00274e54bc2a08c885aa5f31ab14d865b8c162d4e29479bb14aab7716eb7793db999aaed6453dcba1a100062de6b7a03a8fe84a692e7ffde8e8b10d76522a989890d844a25c44aab5c89875aeb52e5f78867935ca9cc16a97ba3aeaf0b52346ffcaf1f4894027b4c917c79ff89d504c904f0da3a820cb338f24e8b4ce4677b89507420ed096839c5eaac299520119a4a7c7dbd2d830f63eb1c6245c32c3d687e9c9e43c0ae0a645406f9423fe9223841cb8813171aa85475f2df0355b038c969b4578608033ae04335fa35e6415fd7cd21b4a4b134ea17eec7665c065efd326465b2836bda6661539c32ff87a06a7d17f907ec93bce764f9b7a0fac2cbf196cccec381ab7b06aec9a12af96818e27878584ec48c190d9519c23814e0674a6771d775f5a7ceb2adacc9084577e96cf408aef7b6652559460d28288a388cd68cfc6bf1de33a327b3e76e46f2f0f0dc73f4b055bd36454f90953f1e46664b38165e507d09306cac611b640fb00ba0d4fd0f0059e31abeccd2149f592cecd9a042cfe2cc8e448bd469b96d693da60a02becc29d0219efc51bff7cf0ae930b671f92a9f825828aaf4501fa"
+}

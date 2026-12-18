@@ -1,0 +1,49 @@
+{
+  "n": 1023,
+  "psl": 22,
+  "energy": 99679,
+  "merit_factor": 5.2494958818,
+  "normalized_db": -33.349059,
+  "peak_lags": [
+    [
+      337,
+      22
+    ],
+    [
+      637,
+      -22
+    ],
+    [
+      711,
+      22
+    ],
+    [
+      895,
+      22
+    ]
+  ],
+  "origin": "Legendre search",
+  "encoding": "MSB first, 1 maps to +1. Zero-based indices. Omit lag zero.",
+  "construction": {
+    "prime": 1009,
+    "start": 265,
+    "zero": -1,
+    "flip_sites": [
+      673,
+      676,
+      790,
+      797,
+      863,
+      997
+    ]
+  },
+  "search": {
+    "start": "p1009_265_-1",
+    "mode": "53280_201_5_2",
+    "seed": "28",
+    "step": "6",
+    "tests": "393855",
+    "target": "22"
+  },
+  "hex": "0f229be29b04749997f53a50d0633781a2be786c25dc78ee049540ab3a4ffc973540aa481dc78ee90d879f51607b3182c2972bfa664b883651f6513c0a5f3bc043d9499bec6a8438e54836f6b07ac4ecad4125c3566551c9ce5ecd75ffbff5d66f4e737354c9d8749056a6e4ebc1aded8254e3842ac6fb325378407b9d4a0791"
+}
